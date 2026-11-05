@@ -132,4 +132,22 @@ public class HeatExchanger {
         this.isCountercurrent = isCountercurrent;
         return true;
     }
+
+    //Methods used for deriving geometry
+    public double totalLength(){
+        return this.legLength * 2 * this.noOfHairpins;
+    }
+
+    public double annulusHydraulicDiameter(){
+        return this.dOuterInside-this.dInnerOutside;
+    }
+
+    public double diameterRatio(){
+        return this.dInnerOutside/this.dOuterInside;
+    }
+
+    public double totalMinorLossCoefficient(){
+        return 1.5*(1+this.noOfHairpins) + 2*Math.max(0, this.noOfHairpins-1);
+    }
+
 }

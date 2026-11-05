@@ -93,14 +93,19 @@ public class CostCenter {
     }
 
     // now for the cost calculations
+
+    //Private method to avoid duplication of calculations
+    private double pumpingCost(double pressureDrop, Fluid fluid){
+        double pumpPower = (pressureDrop * fluid.volumetricFlowRate()) / this.pumpEff;
+        return (pumpPower / 1000) * this.annualOperatingTime * this.elecPrice;
+    }
+
     public double innerPumpingCost(){
-        double innerPumpPower = (HEXClient.innerPressureDrop() * (HEXClient.getHEX().getInnerFluid().getFlowRate() / HEXClient.getHEX().getInnerFluid().getDensity())) / this.pumpEff;
-        return (innerPumpPower / 1000) * this.annualOperatingTime * this.elecPrice;
+        return pumpingCost(HEXClient.innerPressureDrop(), HEXClient.getHEX().getInnerFluid());
     }
 
     public double annulusPumpingCost(){
-        double annulusPumpPower = (HEXClient.annulusPressureDrop() * (HEXClient.getHEX().getAnnulusFluid().getFlowRate() / HEXClient.getHEX().getAnnulusFluid().getDensity())) / this.pumpEff;
-        return (annulusPumpPower / 1000) * this.annualOperatingTime * this.elecPrice;
+        return pumpingCost(HEXClient.annulusPressureDrop(), HEXClient.getHEX().getAnnulusFluid());
     }
 
     public double annualizedCapCost(){

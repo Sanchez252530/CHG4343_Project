@@ -101,4 +101,14 @@ public class Fluid {
         this.flowRate = flowRate;
         return true;
     }
+
+    public double heatCapacityRate(){
+        return this.specHeatCap * this.flowRate;
+    }
+
+    public double volumetricFlowRate(){
+        return this.flowRate / this.density;
+    }
+
+
 }

@@ -50,7 +50,7 @@ public class HeatExchangerClient {
     }
 
     public double annulusRe(){
-        double annulusHydroD = HEX.getDOuterInside() - HEX.getDInnerOutside();
+        double annulusHydroD = HEX.annulusHydraulicDiameter();
         return HEX.getAnnulusFluid().getDensity() * annulusHydroD * annulusVelo() / HEX.getAnnulusFluid().getDynViscosity();
     }
 
@@ -85,10 +85,11 @@ public class HeatExchangerClient {
         double pr = prandtl(HEX.getInnerFluid());
         String regime = streamCheck(re, pr);
         if(regime.equals("Turbulent")){
-            double fricFactor = Math.pow(-1.8 * Math.log10(6.9/re), -2);
+            //Passing 0 in the Darcy Friction Factor, gives the smooth pipe friction factor
+            double fricFactor = darcyFrictionFactor(re,0,HEX.getDInnerInside());
             nu =((fricFactor/8)*(re - 1000)*pr) / (1 + 12.7 * Math.sqrt(fricFactor/8)*(Math.pow(pr,2.0/3.0)-1));
         }else{
-            double totalLeg = HEX.getLegLength() * 2 * HEX.getNoOfHairpins();
+            double totalLeg = HEX.totalLength();
             double graetz = re * pr * HEX.getDInnerInside() / totalLeg;
             nu = 3.66 + ((0.0668 * graetz) / (1 + 0.04 * Math.pow(graetz,2.0/3.0)));
         }
@@ -99,9 +100,9 @@ public class HeatExchangerClient {
         double re = annulusRe();
         double pr = prandtl(HEX.getAnnulusFluid());
         String regime = streamCheck(re, pr);
-        double totalLeg = HEX.getLegLength() * 2 * HEX.getNoOfHairpins();
-        double annulusHydroD = HEX.getDOuterInside() - HEX.getDInnerOutside();
-        double dRatio = HEX.getDInnerOutside() / HEX.getDOuterInside();
+        double totalLeg = HEX.totalLength();
+        double annulusHydroD = HEX.annulusHydraulicDiameter();
+        double dRatio = HEX.diameterRatio();
         double nu = 0;
         if (regime.equals("Laminar")){
             if (dRatio < 0.05){
@@ -143,39 +144,35 @@ public class HeatExchangerClient {
         double pr = prandtl(HEX.getInnerFluid());
         String regime = streamCheck(re, pr);
         double d_h = HEX.getDInnerInside();
-        double totalLeg = HEX.getLegLength() * 2 * HEX.getNoOfHairpins();
-        double minorLossCoeff = 1.5 * (1 + HEX.getNoOfHairpins()) + 2 * Math.max(0, HEX.getNoOfHairpins() - 1);
         double fricFactor=0;
         if (regime.equals("Laminar")){
             fricFactor = 64 / re;
         }
         else {
-            fricFactor = Math.pow(-1.8 * Math.log10(Math.pow((HEX.getAbsRoughness() /(3.7 * d_h)),1.11) + (6.9 / re)),-2);
+            fricFactor = darcyFrictionFactor(re,HEX.getAbsRoughness(),d_h);
         }
-        return (fricFactor * (totalLeg / d_h) + minorLossCoeff) * (0.5 * HEX.getInnerFluid().getDensity() * innerVelo() * innerVelo());
+        return pressureDrop(fricFactor, d_h, HEX.getInnerFluid(), innerVelo());
     }
 
     public double annulusPressureDrop(){
         double re = annulusRe();
         double pr = prandtl(HEX.getAnnulusFluid());
         String regime = streamCheck(re, pr);
-        double d_h = HEX.getDOuterInside() - HEX.getDInnerOutside();
-        double totalLeg = HEX.getLegLength() * 2 * HEX.getNoOfHairpins();
-        double minorLossCoeff = 1.5 * (1 + HEX.getNoOfHairpins()) + 2 * Math.max(0, HEX.getNoOfHairpins() - 1);
+        double d_h = HEX.annulusHydraulicDiameter();
         double fricFactor=0;
         if (regime.equals("Laminar")){
-            double dRatio = HEX.getDInnerOutside() / HEX.getDOuterInside();
+            double dRatio = HEX.diameterRatio();
             fricFactor = (64 / re) * ((Math.pow(1 - dRatio,2)) / (1 + (dRatio * dRatio) + ((1 - Math.pow(dRatio,2)) / Math.log(dRatio))));
         }
         else {
-            fricFactor = Math.pow(-1.8 * Math.log10(Math.pow((HEX.getAbsRoughness() /(3.7 * d_h)),1.11) + (6.9 / re)),-2);
+            fricFactor = darcyFrictionFactor(re,HEX.getAbsRoughness(),d_h);
         }
-        return (fricFactor * (totalLeg / d_h) + minorLossCoeff) * (0.5 * HEX.getAnnulusFluid().getDensity() * annulusVelo() * annulusVelo());
+        return pressureDrop(fricFactor, d_h, HEX.getAnnulusFluid(), annulusVelo());
     }
 
     public double heatTransferRate(){
-        double totalLeg = HEX.getLegLength() * 2 * HEX.getNoOfHairpins();
-        double annulusHydroD = HEX.getDOuterInside() - HEX.getDInnerOutside();
+        double totalLeg = HEX.totalLength();
+        double annulusHydroD = HEX.annulusHydraulicDiameter();
         double overallHeatTransCoeff = 0;
 
         double innerHeatTransCoeff = innerNu() * HEX.getInnerFluid().getThermCond() / HEX.getDInnerInside();
@@ -191,8 +188,8 @@ public class HeatExchangerClient {
 
         double heatTransArea = Math.PI * HEX.getDInnerOutside() * totalLeg;
 
-        double innerHeatCapRate = HEX.getInnerFluid().getSpecHeatCap() * HEX.getInnerFluid().getFlowRate();
-        double annulusHeatCapRate = HEX.getAnnulusFluid().getSpecHeatCap() * HEX.getAnnulusFluid().getFlowRate();
+        double innerHeatCapRate = HEX.getInnerFluid().heatCapacityRate();
+        double annulusHeatCapRate = HEX.getAnnulusFluid().heatCapacityRate();
         double minHeatCapRate = Math.min(innerHeatCapRate,annulusHeatCapRate);
         double maxHeatCapRate = Math.max(innerHeatCapRate,annulusHeatCapRate);
 
@@ -219,7 +216,7 @@ public class HeatExchangerClient {
     } // returns the heat transfer rate
 
     public double outletTemp(Fluid fluid){
-        double heatCapRate = fluid.getSpecHeatCap() * fluid.getFlowRate();
+        double heatCapRate = fluid.heatCapacityRate();
         if (fluid.getInletTemp() >= HEX.getInnerFluid().getInletTemp() && fluid.getInletTemp() >= HEX.getAnnulusFluid().getInletTemp()){
             return fluid.getInletTemp() - (heatTransferRate() / heatCapRate);
         }
@@ -259,4 +256,17 @@ public class HeatExchangerClient {
         }
         return deltaTempMin;
     }
+
+    //Private methods (avoid duplication of calculations) since they will only be used within the class, so we want them to belong to this class only
+    private double darcyFrictionFactor(double re, double roughness, double dh){
+        return Math.pow(-1.8 * Math.log10(Math.pow((roughness / (3.7 * dh)), 1.11) + (6.9 / re)), -2);
+    }
+
+    private double pressureDrop(double fricFactor, double dh, Fluid fluid, double velocity){
+        return (fricFactor * (HEX.totalLength() / dh) + HEX.totalMinorLossCoefficient()) * (0.5 * fluid.getDensity() * velocity * velocity);
+    }
+
+
+
+
 }
