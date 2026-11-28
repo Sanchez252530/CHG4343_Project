@@ -1,3 +1,5 @@
+package Deliverable_3;
+
 public class HeatExchangerClient {
     private HeatExchanger HEX;
 
@@ -67,18 +69,32 @@ public class HeatExchangerClient {
             regime = "Turbulent";
         }
         else {
-            System.out.println("Process Reynolds between 2300 and 10000");
-            System.out.println("No correlation for process flow regime");
-            System.exit(0);
+            throw new IllegalArgumentException("Unsupported Reynolds number:"+re);
         }
         if (pr < 0.5 || pr > 2000){
-            System.out.println("Water Prandtl not between 0.5 and 2000");
-            System.out.println("No correlation for water flow regime");
-            System.exit(0);
+            throw new IllegalArgumentException("Prandtl number outside valid range" + pr);
         }
         return regime;
     }
 
+    public boolean isWithinCorrelationRange(){
+        try {
+            streamCheck(innerRe(),prandtl(HEX.getInnerFluid()));
+
+            String annulusRegime = streamCheck(annulusRe(),prandtl(HEX.getAnnulusFluid()));
+
+            double dRatio = HEX.diameterRatio();
+
+            if (dRatio <= 0.0 || dRatio >= 1.0) return false;
+
+            if (annulusRegime.equals("Laminar")) return false;
+
+            return true;
+
+        } catch (IllegalArgumentException e){
+            return false;
+        }
+    }
     public double innerNu(){
         double nu;
         double re = innerRe();
@@ -106,9 +122,7 @@ public class HeatExchangerClient {
         double nu = 0;
         if (regime.equals("Laminar")){
             if (dRatio < 0.05){
-                System.out.println("Diameter ratio out of range");
-                System.out.println("No correlation available for annulus Nusselt");
-                System.exit(0);
+                throw new IllegalArgumentException("Diameter ratio outside valid range: "+dRatio);
             }
             else if (dRatio >= 0.05 && dRatio < 0.10){
                 nu = 17.46 + (11.56 - 17.46)*((dRatio - 0.05)/(0.10 - 0.05));
@@ -123,9 +137,7 @@ public class HeatExchangerClient {
                 nu = 5.74 + (4.86 - 5.74)*((dRatio - 0.50)/(1.00 - 0.50));
             }
             else {
-                System.out.println("Diameter ratio out of range");
-                System.out.println("No correlation available for annulus Nusselt");
-                System.exit(0);
+                throw new IllegalArgumentException("Diameter ratio outside valid range: "+dRatio);
             }
         }
         else {
