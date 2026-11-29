@@ -50,7 +50,8 @@ public class Driver {
         double tolerance = 0.000001;
         int maxIterations = 100;
         int totalCandidates=0;
-        int successCandidates=0;
+        //int successCandidates=0;
+
 
         //ECONOMIC PARAMETERS
         double pumpEff = 0.7;
